@@ -23,6 +23,7 @@ const ICON = {
   mute: '<svg viewBox="0 0 24 24"><path d="M3 9.5h4l5-4.2v13.4l-5-4.2H3z"/><path d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>',
   arrow: '<svg viewBox="0 0 24 24"><path d="M12 2.5l7.5 8.5h-4.7v10.5H9.2V11H4.5z"/></svg>',
   crown: '<svg viewBox="0 0 24 24"><path d="M3 8.5l4.6 4L12 5l4.4 7.5 4.6-4-2 10.5H5z"/></svg>',
+  note: '<svg viewBox="0 0 24 24"><path d="M9 17.5V5.2l11-2.2v12.3" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><ellipse cx="6.3" cy="17.6" rx="3.3" ry="2.6"/><ellipse cx="17.3" cy="15.4" rx="3.3" ry="2.6"/></svg>',
   help: '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 16.2a1.4 1.4 0 1 1 0-2.8 1.4 1.4 0 0 1 0 2.8zm1.5-5.1v.6h-3v-1c0-1.4.9-2 1.7-2.5.6-.4 1-.7 1-1.3 0-.7-.5-1.1-1.3-1.1-.9 0-1.4.5-1.5 1.3l-3-.3C7.7 6.6 9.6 5 12.1 5c2.6 0 4.2 1.4 4.2 3.5 0 1.6-1 2.4-1.9 3-.6.4-.9.6-.9 1.6z"/></svg>',
 };
 
@@ -32,13 +33,13 @@ $('[data-act=pause]').innerHTML = ICON.pause;
 $('#grav').innerHTML = ICON.arrow;
 
 // ---------- save (validated) ----------
-let save = { stage: 1, stars: {}, muted: false, lang: '', seen: {}, done: false };
+let save = { stage: 1, stars: {}, muted: false, music: true, lang: '', seen: {}, done: false };
 try {
   const d = JSON.parse(localStorage.getItem('snackconnect2') || '{}');
   if (Number.isInteger(d.stage) && d.stage >= 1) save.stage = Math.min(d.stage, MAX_STAGE);
   if (d.stars && typeof d.stars === 'object') for (const k in d.stars) if ([1, 2, 3].includes(d.stars[k])) save.stars[k] = d.stars[k];
   if (d.seen && typeof d.seen === 'object') for (const k in d.seen) save.seen[k] = d.seen[k] === true;
-  save.muted = d.muted === true; save.done = d.done === true;
+  save.muted = d.muted === true; save.music = d.music !== false; save.done = d.done === true;
   if (typeof d.lang === 'string') save.lang = d.lang;
 } catch (e) {}
 const persist = () => { try { localStorage.setItem('snackconnect2', JSON.stringify(save)); } catch (e) {} };
@@ -46,34 +47,68 @@ const persist = () => { try { localStorage.setItem('snackconnect2', JSON.stringi
 let lang = 'en';
 const T = (k, n) => String((LANGS[lang] || LANGS.en)[k] ?? LANGS.en[k] ?? k).replace('{n}', n);
 
-// ---------- sound (synthesised, suspended during ads) ----------
-let ac = null, adOn = false;
-function tone(f, d, type = 'sine', v = .12, when = 0, slide = 0) {
-  if (save.muted || adOn) return;
-  try {
-    ac ??= new AudioContext();
-    const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain();
-    o.type = type; o.frequency.setValueAtTime(f, t);
-    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, f + slide), t + d);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + d);
-    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + .02);
-  } catch (e) {}
+// ---------- sound (synthesised, suspended during ads / hidden tab) ----------
+let ac = null, adOn = false, sfxBus = null, musBus = null;
+function audio() { // created on the first user gesture (browsers block audio before that)
+  if (!ac) {
+    try { ac = new AudioContext(); } catch (e) { return null; }
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200; lp.connect(ac.destination); // takes the edge off
+    sfxBus = ac.createGain(); sfxBus.connect(lp);
+    musBus = ac.createGain(); musBus.gain.value = 0; musBus.connect(lp);
+  }
+  return ac;
 }
+function tone(f, d, type = 'sine', v = .12, when = 0, slide = 0, bus = sfxBus) {
+  if (!ac || adOn || (bus === sfxBus && save.muted)) return;
+  const t = ac.currentTime + when, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f, t);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, f + slide), t + d);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0008, t + d);
+  o.connect(g).connect(bus); o.start(t); o.stop(t + d + .03);
+}
+const pluck = (f, v, when = 0) => { tone(f, .5, 'sine', v, when); tone(f * 2, .25, 'sine', v * .25, when); }; // soft bell
 const SFX = {
-  tap: () => tone(900, .07, 'triangle', .06),
-  match: c => { const f = 523 * 2 ** (Math.min(c - 1, 9) / 6); tone(f, .16, 'triangle', .11); tone(f * 1.5, .22, 'sine', .06, .05); },
-  bad: () => tone(200, .16, 'square', .04, 0, -80),
-  shuffle: () => { for (let i = 0; i < 6; i++) tone(300 + i * 90, .08, 'triangle', .04, i * .035); },
-  win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .3, 'triangle', .1, i * .11)),
-  lose: () => [392, 330, 262].forEach((f, i) => tone(f, .32, 'sawtooth', .04, i * .16)),
-  star: i => tone(740 + i * 180, .22, 'sine', .1),
+  tap: () => tone(1250, .05, 'sine', .05, 0, 300),
+  match: c => { const f = 523 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16, 19, 21][Math.min(c - 1, 9)] / 12); pluck(f, .12); pluck(f * 1.5, .06, .06); tone(180, .12, 'sine', .08, 0, -90); },
+  bad: () => tone(220, .15, 'triangle', .07, 0, -90),
+  shuffle: () => { for (let i = 0; i < 7; i++) tone(500 + i * 110, .07, 'sine', .05, i * .03); },
+  win: () => [523, 659, 784, 1047, 1319].forEach((f, i) => pluck(f, .1, i * .09)),
+  lose: () => [392, 349, 311, 262].forEach((f, i) => tone(f, .35, 'triangle', .07, i * .18)),
+  star: i => pluck(880 * 2 ** (i * 4 / 12), .1),
 };
+
+// Gentle music-box loop, transposed per theme. Lookahead scheduler keeps timing tight.
+const Music = {
+  step: 0, next: 0, timer: 0,
+  CHORDS: [[0, 4, 7, 11], [-3, 0, 4, 7], [-7, -3, 0, 4], [-5, -1, 2, 7]], // Cmaj7 Am F G
+  ARP: [0, 2, 1, 3, 2, 1, 3, 2],
+  KEY: [0, 2, -3, 5, -1],
+  on() { return save.music && !save.muted; },
+  sync() { // call after any change of the music/sound setting or a gesture
+    if (!this.on()) { if (musBus) musBus.gain.setTargetAtTime(0, ac.currentTime, .2); return; }
+    if (!audio()) return;
+    musBus.gain.setTargetAtTime(.55, ac.currentTime, .6);
+    if (!this.timer) { this.next = ac.currentTime + .1; this.timer = setInterval(() => this.tick(), 90); }
+  },
+  tick() {
+    if (!this.on() || ac.state !== 'running') return;
+    const spb = 60 / 84 / 2; // eighth notes at 84 bpm
+    while (this.next < ac.currentTime + .3) {
+      const bar = (this.step >> 3) % 4, i = this.step & 7, key = this.KEY[+document.body.dataset.theme || 0];
+      const ch = this.CHORDS[bar], f = n => 261.63 * 2 ** ((n + key) / 12), when = this.next - ac.currentTime;
+      if (i !== 7 || bar !== 3) { tone(f(ch[this.ARP[i]] + 12), .9, 'sine', .028, when, 0, musBus); tone(f(ch[this.ARP[i]] + 24), .3, 'sine', .006, when, 0, musBus); }
+      if (i === 0 || i === 4) tone(f(ch[0] - 12), 1.1, 'triangle', .04, when, 0, musBus);
+      this.step++; this.next += spb;
+    }
+  },
+};
+document.addEventListener('pointerdown', () => { if (audio()?.state === 'suspended' && !adOn && !document.hidden) ac.resume(); Music.sync(); }, true);
 
 // ---------- state ----------
 let b = null, cfg = null, stage = 1, state = 'boot', screen = null, chapter = 0;
 let time = 0, timeMax = 1, score = 0, combo = 0, lastMatch = 0, hints = 0, shuffles = 0, extraUsed = false, sel = null, freezeUntil = 0;
 const els = new Map(); // cell key -> tile elements, bottom..top
-let gpOn = false;
+let gpOn = false, lastAct = 0;
 // Poki gameplayStart/Stop only on real transitions, so calls are always paired.
 function gp(on) { if (on !== gpOn) { gpOn = on; on ? SDK.gameplayStart() : SDK.gameplayStop(); } }
 
@@ -161,6 +196,18 @@ function floatText(e, text) {
   p.className = 'float'; p.textContent = text; p.style.left = r.left + r.width / 2 + 'px'; p.style.top = r.top + 'px';
   $('#fx').append(p); setTimeout(() => p.remove(), 900);
 }
+function confetti() {
+  const box = document.createElement('div'), cols = ['#ff8a3d', '#34c38a', '#ffc83d', '#4aa3ff', '#e8434f', '#b36bff'];
+  box.className = 'confetti';
+  for (let i = 0; i < 46; i++) {
+    const p = document.createElement('i'), st = p.style;
+    st.left = Math.random() * 100 + '%'; st.background = cols[i % cols.length];
+    st.setProperty('--x', (Math.random() - .5) * 240 + 'px'); st.setProperty('--r', (Math.random() * 900 - 450) + 'deg');
+    st.setProperty('--d', 1.6 + Math.random() * 1.4 + 's'); st.animationDelay = Math.random() * .35 + 's';
+    box.append(p);
+  }
+  document.body.append(box); setTimeout(() => box.remove(), 3500);
+}
 const topEl = k => { const a = els.get(k); return a && a[a.length - 1]; };
 function clearMarks() { boardEl.querySelectorAll('.hint').forEach(e => e.classList.remove('hint')); }
 
@@ -168,6 +215,7 @@ function clearMarks() { boardEl.querySelectorAll('.hint').forEach(e => e.classLi
 boardEl.addEventListener('pointerdown', e => {
   const t = e.target.closest('.tile.top');
   if (!t || state !== 'play') return;
+  lastAct = performance.now();
   const k = +t.dataset.k, p = [KR(k), KC(k)];
   if (sel && sel[0] === p[0] && sel[1] === p[1]) { t.classList.remove('sel'); sel = null; return; }
   if (sel) {
@@ -214,7 +262,7 @@ function doShuffle() { reshuffle(b); render(true); SFX.shuffle(); freezeUntil = 
 
 // ---------- ads ----------
 const adStart = () => { adOn = true; ac?.suspend(); };
-const adEnd = () => { adOn = false; ac?.resume(); };
+const adEnd = () => { adOn = false; if (!document.hidden) ac?.resume(); };
 async function rewarded() {
   state = 'ad'; gp(false);
   const ok = await SDK.rewardedBreak(adStart).catch(() => false);
@@ -230,7 +278,7 @@ async function breakThen(fn) {
 // Back to play; if the tab got hidden meanwhile, stay paused.
 function resumePlay() {
   hideOv(); if (document.hidden) return pauseScreen();
-  state = 'play'; screen = null; gp(true); autoShuffle();
+  state = 'play'; screen = null; gp(true); lastAct = performance.now(); autoShuffle();
 }
 
 // ---------- items ----------
@@ -257,10 +305,15 @@ function startStage(n) {
   timeMax = time = b.time; hints = 3; shuffles = 2; combo = 0; score = 0; extraUsed = false;
   document.body.classList.add('ingame');
   render(true); hud(); hudTime();
-  const info = !save.seen.how ? 'how' : cfg.intro && !save.seen[cfg.intro] ? cfg.intro : null;
+  const info = pendingInfo();
   if (info) return infoScreen(info);
   if (cfg.boss) toast(T('boss')); else if (cfg.rest) toast(T('rest'));
   resumePlay();
+}
+function pendingInfo() {
+  const th = 'theme' + cfg.theme;
+  return !save.seen.how ? 'how' : cfg.theme && stage === cfg.theme * 100 + 1 && !save.seen[th] ? th
+    : cfg.intro && !save.seen[cfg.intro] ? cfg.intro : null;
 }
 function win() {
   state = 'win'; gp(false); sel = null;
@@ -273,7 +326,7 @@ function win() {
   setTimeout(() => state === 'win' && showWin(stars, bonus), 400);
 }
 function showWin(stars, bonus) {
-  SFX.win();
+  SFX.win(); confetti();
   showOv(() => `<h2>${T('clear')}</h2>
     <div class="stars">${[0, 1, 2].map(i => `<span class="${i < stars ? 'on' : ''}" style="animation-delay:${.25 + i * .22}s">${ICON.star}</span>`).join('')}</div>
     <p class="big">${T('score', score)}</p><p>${T('bonus', bonus)}</p>
@@ -290,7 +343,7 @@ function lose() {
 }
 
 // ---------- screens ----------
-function showOv(fn) { screen = fn; panel.className = 'panel' + (fn.wide ? ' wide' : ''); panel.innerHTML = fn(); ov.classList.remove('hide'); }
+function showOv(fn) { $('#deco').innerHTML = fn.deco || ''; screen = fn; panel.className = 'panel' + (fn.wide ? ' wide' : ''); panel.innerHTML = fn(); ov.classList.remove('hide'); }
 function hideOv() { ov.classList.add('hide'); }
 const soundLabel = () => (save.muted ? ICON.mute : ICON.sound) + ' ' + T(save.muted ? 'soundOff' : 'soundOn');
 
@@ -298,13 +351,16 @@ const themeOf = n => Math.min(THEMES - 1, (n - 1) / 100 | 0);
 function setTheme(t) { document.body.dataset.theme = t; }
 // Leaving a stage for the menus: drop the board so only the menu shows.
 function leaveGame() { state = 'menu'; gp(false); document.body.classList.remove('ingame'); boardEl.replaceChildren(); b = null; sel = null; }
+const DECO = [[5, 9, -14], [84, 7, 12], [12, 72, 10], [80, 70, -10], [2, 41, 8], [91, 39, -8], [27, 87, -6], [64, 88, 14], [47, 3, 6]];
 function menu() {
-  leaveGame(); setTheme(themeOf(save.stage));
-  showOv(() => `<div class="logo"><span>Snack</span><span>Connect</span></div><p class="tag">${T('tagline')}</p>
+  leaveGame(); const th = themeOf(save.stage); setTheme(th);
+  const fn = () => `<div class="logo"><span>Snack</span><span>Connect</span></div><p class="tag">${T('tagline')}</p>
     <button class="btn huge" data-act="play">${T('play')} · ${T('stage', save.stage)}</button>
     <button class="btn alt" data-act="stages">${T('stages')}</button>
     <div class="row"><button class="ib" data-act="settings" aria-label="${T('settings')}">${ICON.gear}</button>
-    <button class="ib" data-act="sound" aria-label="Sound">${save.muted ? ICON.mute : ICON.sound}</button></div>`);
+    <button class="ib" data-act="sound" aria-label="Sound">${save.muted ? ICON.mute : ICON.sound}</button></div>`;
+  fn.deco = DECO.map(([x, y, r], i) => `<img src="assets/tiles/${th * ICONS_PER_THEME + i}.webp" alt="" style="left:${x}%;top:${y}%;--r:${r}deg;animation-delay:${-i * .7}s">`).join('');
+  showOv(fn);
 }
 function stagesScreen() {
   leaveGame();
@@ -329,6 +385,7 @@ function settingsScreen() {
   const fn = () => `<h2>${T('settings')}</h2><p class="lbl">${T('language')}</p>
     <div class="langs">${Object.keys(LANGS).map(k => `<button class="lang${k === lang ? ' on' : ''}" data-act="lang" data-l="${k}">${LANGS[k].name}</button>`).join('')}</div>
     <button class="btn alt" data-act="sound">${soundLabel()}</button>
+    <button class="btn alt" data-act="music">${ICON.note} ${T(save.music ? 'musicOn' : 'musicOff')}</button>
     <button class="btn ghost" data-act="back">${ICON.back} ${T('back')}</button>`;
   fn.from = from; showOv(fn);
 }
@@ -342,14 +399,28 @@ function pauseScreen() {
     <button class="ib" data-act="how" aria-label="${T('howTitle')}">${ICON.help}</button></div>`);
 }
 function pause() { if (state === 'play') pauseScreen(); }
-const DEMO = { // tiny illustrations for the info screens
-  how: `<svg viewBox="0 0 200 110" class="demo"><rect x="20" y="62" width="34" height="40" rx="7" class="dt"/><rect x="146" y="10" width="34" height="40" rx="7" class="dt"/><rect x="83" y="36" width="34" height="40" rx="7" class="dx"/><polyline points="37,82 37,56 72,56 72,30 163,30" class="dl"/><text x="37" y="88">🍎</text><text x="163" y="36">🍎</text></svg>`,
-};
+// Little boards made of real tiles for the info screens.
+const mt = i => `<i class="mt"><img src="assets/tiles/${i}.webp" alt=""></i>`, ME = '<i class="mt e"></i>', MS = '<i class="mt s"></i>';
+function demo(key) {
+  const o = cfg.theme * ICONS_PER_THEME, t = n => mt(o + n), grid = (n, cells, cls = '') => `<div class="mini ${cls}" style="--n:${n}">${cells.join('')}</div>`;
+  const pile = n => `<div class="pile">${[...Array(n)].map((_, z) => `<i class="mt${z < n - 1 ? ' u' : ''}" style="--z:${z};--n:${n}">${z === n - 1 ? `<img src="assets/tiles/${o}.webp" alt="">` : ''}</i>`).join('')}</div>`;
+  if (key === 'how') return `${mt(0)}<span class="dl2"></span>${mt(0)}`;
+  if (key.startsWith('theme')) return grid(5, [0, 1, 2, 3, 4].map(t), 'pop');
+  return {
+    shape: () => grid(5, [ME, ME, t(0), ME, ME, ME, t(1), t(2), t(3), ME, t(4), t(5), t(6), t(7), t(8), ME, t(2), t(1), t(0), ME]),
+    split: () => grid(5, [t(0), t(1), ME, t(2), t(3), t(4), t(5), ME, t(6), t(7)]),
+    stone: () => grid(4, [t(0), MS, t(1), t(2), t(3), t(4), MS, t(0)]),
+    stack: () => pile(2), stack3: () => pile(3),
+    gravity: () => `${grid(3, [t(0), t(1), t(2), t(3), ME, t(4), ME, ME, ME], 'grav')}<span class="garrow">${ICON.arrow}</span>`,
+  }[key]();
+}
 function infoScreen(key) {
   state = 'info'; gp(false);
-  const title = key === 'how' ? T('howTitle') : T('f_' + key), body = key === 'how' ? T('how') : T('f_' + key + '_d');
-  showOv(() => `${key === 'how' ? '' : `<div class="new">${T('newTitle')}</div>`}<h2>${title}</h2>
-    <div class="demo-wrap">${key === 'how' ? `<img src="assets/tiles/0.webp" alt=""><span class="dl2"></span><img src="assets/tiles/0.webp" alt="">` : `<span class="feat f-${key}"></span>`}</div>
+  const th = key.startsWith('theme'), names = (LANGS[lang] || LANGS.en).themes;
+  const title = key === 'how' ? T('howTitle') : th ? names[cfg.theme] : T('f_' + key);
+  const body = key === 'how' ? T('how') : th ? T('themeDesc') : T('f_' + key + '_d');
+  showOv(() => `${key === 'how' ? '' : `<div class="new">${T(th ? 'newTheme' : 'newTitle')}</div>`}<h2>${title}</h2>
+    <div class="demo-wrap">${demo(key)}</div>
     <p>${body}</p><button class="btn" data-act="ok" data-k="${key}">${T('ok')}</button>`);
 }
 
@@ -362,13 +433,14 @@ const ACTS = {
   settings: settingsScreen,
   back: () => { const f = screen.from; f ? showOv(f) : menu(); },
   lang: e => { lang = e.dataset.l; save.lang = lang; persist(); document.documentElement.lang = lang; showOv(screen); hud(); },
-  sound: () => { save.muted = !save.muted; persist(); showOv(screen); },
+  sound: () => { save.muted = !save.muted; persist(); Music.sync(); showOv(screen); },
+  music: () => { save.music = !save.music; persist(); Music.sync(); showOv(screen); },
   pause, hint: () => useItem('hint'), shuffle: () => useItem('shuffle'),
   resume: resumePlay,
   restart: () => { hideOv(); breakThen(() => startStage(stage)); },
   next: () => { hideOv(); breakThen(() => startStage(Math.min(MAX_STAGE, stage + 1))); },
   how: () => infoScreen('how'),
-  ok: e => { save.seen[e.dataset.k] = true; persist(); resumePlay(); },
+  ok: e => { save.seen[e.dataset.k] = true; persist(); const nx = pendingInfo(); nx ? infoScreen(nx) : resumePlay(); },
   extra: async () => {
     const ok = await rewarded();
     if (!ok) return lose();
@@ -377,7 +449,10 @@ const ACTS = {
 };
 document.addEventListener('click', e => { const el = e.target.closest('[data-act]'); if (el && !el.disabled && state !== 'ad' && state !== 'boot') ACTS[el.dataset.act](el); });
 document.addEventListener('contextmenu', e => e.preventDefault());
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { pause(); ac?.suspend(); } else if (!adOn) ac?.resume();
+});
+addEventListener('keydown', e => { if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') pause(); });
 
 // ---------- loop ----------
 let last = performance.now();
@@ -385,6 +460,9 @@ let last = performance.now();
   requestAnimationFrame(tick);
   const dt = Math.min(1, (now - last) / 1000); last = now; // hidden tab pauses, so only cap freak gaps
   if (state !== 'play' || now < freezeUntil) return;
+  if (stage <= 5 && now - lastAct > 9000) { // new players: point at a pair for free when they seem stuck
+    lastAct = now; if (!boardEl.querySelector('.hint')) findMove(b)?.forEach(([r, c]) => topEl(K(r, c))?.classList.add('hint'));
+  }
   time -= dt; if (time <= 0) { time = 0; hudTime(); return lose(); }
   hudTime();
 })(last);

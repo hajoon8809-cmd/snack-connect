@@ -4,7 +4,8 @@
 const LANGS = {
   en: {
     name: 'English', themes: ['Garden', 'Bakery', 'Diner', 'Candy Shop', 'Sushi Bar'], tagline: 'Link the snacks!', play: 'Play', stages: 'Stages', settings: 'Settings', language: 'Language',
-    soundOn: 'Sound: On', soundOff: 'Sound: Off', stage: 'Stage {n}', chapter: 'Chapter {n}', back: 'Back',
+    soundOn: 'Sound: On', soundOff: 'Sound: Off',
+    musicOn: 'Music: On', musicOff: 'Music: Off', newTheme: 'New theme!', themeDesc: 'A whole new set of snacks to match!', stage: 'Stage {n}', chapter: 'Chapter {n}', back: 'Back',
     paused: 'Paused', resume: 'Resume', restart: 'Restart', clear: 'Stage Clear!', bonus: 'Time bonus +{n}', score: 'Score {n}',
     next: 'Next', timeup: "Time's up!", left: '{n} tiles left', retry: 'Retry', watch30: 'Watch ad: +30 seconds',
     noMoves: 'No moves — shuffling!', combo: 'Combo ×{n}', noAd: 'No ad available right now', ok: 'Got it!',
@@ -19,7 +20,8 @@ const LANGS = {
   },
   fr: {
     name: 'Français', themes: ['Potager', 'Boulangerie', 'Snack-bar', 'Confiserie', 'Bar à sushis'], tagline: 'Reliez les snacks !', play: 'Jouer', stages: 'Niveaux', settings: 'Réglages', language: 'Langue',
-    soundOn: 'Son : activé', soundOff: 'Son : coupé', stage: 'Niveau {n}', chapter: 'Chapitre {n}', back: 'Retour',
+    soundOn: 'Son : activé', soundOff: 'Son : coupé',
+    musicOn: 'Musique : activée', musicOff: 'Musique : coupée', newTheme: 'Nouveau thème !', themeDesc: 'Toute une nouvelle série de snacks à relier !', stage: 'Niveau {n}', chapter: 'Chapitre {n}', back: 'Retour',
     paused: 'Pause', resume: 'Reprendre', restart: 'Recommencer', clear: 'Niveau réussi !', bonus: 'Bonus de temps +{n}', score: 'Score {n}',
     next: 'Suivant', timeup: 'Temps écoulé !', left: 'Encore {n} tuiles', retry: 'Réessayer', watch30: 'Voir une pub : +30 secondes',
     noMoves: 'Aucun coup — on mélange !', combo: 'Combo ×{n}', noAd: 'Aucune pub disponible pour le moment', ok: 'Compris !',
@@ -34,7 +36,8 @@ const LANGS = {
   },
   it: {
     name: 'Italiano', themes: ['Orto', 'Panetteria', 'Tavola calda', 'Dolciumi', 'Sushi bar'], tagline: 'Collega gli snack!', play: 'Gioca', stages: 'Livelli', settings: 'Impostazioni', language: 'Lingua',
-    soundOn: 'Audio: attivo', soundOff: 'Audio: spento', stage: 'Livello {n}', chapter: 'Capitolo {n}', back: 'Indietro',
+    soundOn: 'Audio: attivo', soundOff: 'Audio: spento',
+    musicOn: 'Musica: attiva', musicOff: 'Musica: spenta', newTheme: 'Nuovo tema!', themeDesc: 'Una serie tutta nuova di snack da collegare!', stage: 'Livello {n}', chapter: 'Capitolo {n}', back: 'Indietro',
     paused: 'In pausa', resume: 'Riprendi', restart: 'Ricomincia', clear: 'Livello superato!', bonus: 'Bonus tempo +{n}', score: 'Punti {n}',
     next: 'Avanti', timeup: 'Tempo scaduto!', left: 'Restano {n} tessere', retry: 'Riprova', watch30: 'Guarda un annuncio: +30 secondi',
     noMoves: 'Nessuna mossa — mescolo!', combo: 'Combo ×{n}', noAd: 'Nessun annuncio disponibile ora', ok: 'Capito!',
@@ -49,7 +52,8 @@ const LANGS = {
   },
   de: {
     name: 'Deutsch', themes: ['Garten', 'Bäckerei', 'Imbiss', 'Süßwarenladen', 'Sushi-Bar'], tagline: 'Verbinde die Snacks!', play: 'Spielen', stages: 'Level', settings: 'Einstellungen', language: 'Sprache',
-    soundOn: 'Ton: an', soundOff: 'Ton: aus', stage: 'Level {n}', chapter: 'Kapitel {n}', back: 'Zurück',
+    soundOn: 'Ton: an', soundOff: 'Ton: aus',
+    musicOn: 'Musik: an', musicOff: 'Musik: aus', newTheme: 'Neues Thema!', themeDesc: 'Eine ganz neue Snack-Auswahl zum Verbinden!', stage: 'Level {n}', chapter: 'Kapitel {n}', back: 'Zurück',
     paused: 'Pause', resume: 'Weiter', restart: 'Neu starten', clear: 'Level geschafft!', bonus: 'Zeitbonus +{n}', score: 'Punkte {n}',
     next: 'Weiter', timeup: 'Zeit abgelaufen!', left: 'Noch {n} Steine', retry: 'Nochmal', watch30: 'Werbung ansehen: +30 Sekunden',
     noMoves: 'Keine Züge — wird gemischt!', combo: 'Combo ×{n}', noAd: 'Gerade ist keine Werbung verfügbar', ok: 'Alles klar!',
@@ -64,7 +68,8 @@ const LANGS = {
   },
   es: {
     name: 'Español', themes: ['Huerto', 'Panadería', 'Cafetería', 'Tienda de dulces', 'Bar de sushi'], tagline: '¡Conecta los snacks!', play: 'Jugar', stages: 'Niveles', settings: 'Ajustes', language: 'Idioma',
-    soundOn: 'Sonido: sí', soundOff: 'Sonido: no', stage: 'Nivel {n}', chapter: 'Capítulo {n}', back: 'Volver',
+    soundOn: 'Sonido: sí', soundOff: 'Sonido: no',
+    musicOn: 'Música: sí', musicOff: 'Música: no', newTheme: '¡Nuevo tema!', themeDesc: '¡Un montón de snacks nuevos para unir!', stage: 'Nivel {n}', chapter: 'Capítulo {n}', back: 'Volver',
     paused: 'Pausa', resume: 'Continuar', restart: 'Reiniciar', clear: '¡Nivel superado!', bonus: 'Bonus de tiempo +{n}', score: 'Puntos {n}',
     next: 'Siguiente', timeup: '¡Se acabó el tiempo!', left: 'Quedan {n} fichas', retry: 'Reintentar', watch30: 'Ver anuncio: +30 segundos',
     noMoves: 'Sin jugadas — ¡mezclando!', combo: 'Combo ×{n}', noAd: 'No hay anuncios disponibles ahora', ok: '¡Entendido!',
@@ -79,7 +84,8 @@ const LANGS = {
   },
   tr: {
     name: 'Türkçe', themes: ['Bahçe', 'Fırın', 'Lokanta', 'Şekerci', 'Suşi Bar'], tagline: 'Atıştırmalıkları birleştir!', play: 'Oyna', stages: 'Bölümler', settings: 'Ayarlar', language: 'Dil',
-    soundOn: 'Ses: açık', soundOff: 'Ses: kapalı', stage: 'Bölüm {n}', chapter: 'Kısım {n}', back: 'Geri',
+    soundOn: 'Ses: açık', soundOff: 'Ses: kapalı',
+    musicOn: 'Müzik: açık', musicOff: 'Müzik: kapalı', newTheme: 'Yeni tema!', themeDesc: 'Eşleştirilecek yepyeni atıştırmalıklar!', stage: 'Bölüm {n}', chapter: 'Kısım {n}', back: 'Geri',
     paused: 'Duraklatıldı', resume: 'Devam et', restart: 'Yeniden başla', clear: 'Bölüm tamam!', bonus: 'Süre bonusu +{n}', score: 'Puan {n}',
     next: 'Sonraki', timeup: 'Süre doldu!', left: '{n} taş kaldı', retry: 'Tekrar dene', watch30: 'Reklam izle: +30 saniye',
     noMoves: 'Hamle yok — karıştırılıyor!', combo: 'Kombo ×{n}', noAd: 'Şu anda reklam yok', ok: 'Anladım!',
