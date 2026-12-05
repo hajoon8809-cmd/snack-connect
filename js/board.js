@@ -104,12 +104,19 @@ function fill(b, cap, types, rnd = Math.random) {
 }
 
 // Re-deal every remaining tile (hidden lower layers too) onto the same cells/heights, solvably.
+// Leftover piles can't always be solved where they stand (e.g. the last pair in one cell), so if that
+// fails the tiles are spread over every open cell of the board as evenly as possible and dealt again.
 function reshuffle(b) {
   const cap = new Map(), cnt = {};
   for (const [r, c] of tileCells(b)) { cap.set(K(r, c), b.stk[r][c].length); for (const t of b.stk[r][c]) cnt[t] = (cnt[t] || 0) + 1; }
   const types = [];
   for (const t in cnt) for (let i = 0; i < cnt[t] / 2; i++) types.push(+t);
-  return fill(b, cap, types);
+  if (fill(b, cap, types) || b.grav) return true; // gravity boards have no piles; moving tiles would fight gravity
+  const open = [];
+  for (let r = 1; r <= b.R; r++) for (let c = 1; c <= b.C; c++) if (b.mask[r][c] && b.h[r][c] !== STONE) { open.push(K(r, c)); b.stk[r][c] = []; b.h[r][c] = 0; }
+  const spread = new Map();
+  shuffleArr(open).forEach((k, i) => { const n = Math.floor((types.length * 2 + open.length - 1 - i) / open.length); if (n) spread.set(k, n); });
+  return fill(b, spread, types);
 }
 
 // Gravity: in each line along b.grav, tiles slide to the far end of their run of open cells
@@ -176,16 +183,16 @@ function stageCfg(n) {
   let si = boss ? maxIdx : Math.max(0, maxIdx - (rnd() * 3 | 0));
   if (rest) si = Math.max(0, maxIdx - 2);
   const cfg = { n, R: SIZES[si][0], C: SIZES[si][1], shape: null, split: null, stones: 0, stack: 0, grav: null, boss, rest, intro };
-  if (!rest) {
-    // A new feature appears alone on its intro stage, is practised for a few stages, then mixes in.
-    const recent = FEATURES.filter(([s]) => n >= s && n < s + 5).map(f => f[1]);
+  // A new feature appears alone on its intro stage, is practised for the next 4, then mixes in.
+  // Practice wins over a rest stage (it keeps the smaller rest board), so 10 and 40 still practise.
+  const recent = FEATURES.filter(([s]) => n >= s && n < s + 5).map(f => f[1]);
+  if (!rest || recent.length) {
     const want = f => intro ? intro === f : recent.length ? recent.includes(f) : has(f) && rnd() < (boss ? .7 : .35);
     if (want('shape') && has('shape')) cfg.shape = pick(Object.keys(SHAPES));
     if (want('split') && has('split')) cfg.split = pick(Object.keys(SPLITS));
     if (want('stone') && has('stone')) cfg.stones = .05 + rnd() * .05;
     if (want('gravity') && has('gravity')) cfg.grav = pick(DIRS);
-    if (!cfg.grav && (want('stack') || want('stack3')) && has('stack')) cfg.stack = has('stack3') && (intro === 'stack3' || rnd() < .4) ? 3 : 2;
-    if (intro === 'stack3') cfg.stack = 3;
+    if (!cfg.grav && (want('stack') || want('stack3')) && has('stack')) cfg.stack = has('stack3') && (recent.includes('stack3') || rnd() < .4) ? 3 : 2;
     if (cfg.shape && cfg.split && rnd() < .5) cfg.split = null; // keep boards readable
   }
   // difficulty: more kinds of snacks and less time per pair as stages go on (gentler on rest stages)

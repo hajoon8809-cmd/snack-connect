@@ -101,6 +101,8 @@ body.ingame #hud{visibility:visible}
   background:linear-gradient(#ffa55a,var(--orange2));box-shadow:0 5px 0 #b9481b;text-shadow:0 1px 0 rgba(0,0,0,.2);transition:transform .1s}
 .btn:active{transform:translateY(4px);box-shadow:0 1px 0 #b9481b}
 .btn.alt{background:linear-gradient(#55d9a0,var(--green2));box-shadow:0 5px 0 #157049}
+.btn.rw{background:linear-gradient(#ffd866,#f5a623);box-shadow:0 5px 0 #b97a12;color:#5a3500;text-shadow:none} /* rewarded: never green (Poki) */
+.btn.rw:active{box-shadow:0 1px 0 #b97a12}
 .btn.ghost{background:none;color:#8a5a33;box-shadow:inset 0 0 0 3px #e4ccaa;text-shadow:none}
 .btn.huge{font-size:24px;padding:18px}
 .btn svg{width:22px;height:22px;fill:currentColor}
@@ -185,6 +187,15 @@ body.ingame #hud{visibility:visible}
   .ib{width:44px;height:44px;border-radius:14px}
   .hud-row{font-size:13px;gap:5px}
   .hud-info{padding:6px 10px 8px}
+  #sn,#tt{flex:none}
   .panel{padding:22px 18px 18px}
   .grid{gap:7px}
+}
+@media (max-width:400px){ /* tiny phones: fit stage + time beside the Poki pill; score shows on the win screen */
+  #hud{gap:5px;padding-right:8px}
+  .ib{width:40px;height:40px}
+  .hud-info{position:relative;padding:6px 8px 8px}
+  .hud-row{font-size:12px;gap:4px}
+  #score{display:none}
+  #grav{position:absolute;left:3px;top:-9px;width:18px;height:18px;padding:2px}
 }

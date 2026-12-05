@@ -258,7 +258,7 @@ function autoShuffle() {
   if (state !== 'play' || !tilesLeft(b) || findMove(b)) return;
   toast(T('noMoves')); doShuffle();
 }
-function doShuffle() { reshuffle(b); render(true); SFX.shuffle(); freezeUntil = performance.now() + 900; }
+function doShuffle() { for (let i = 0; !reshuffle(b) && i < 3; i++); render(true); SFX.shuffle(); freezeUntil = performance.now() + 900; }
 
 // ---------- ads ----------
 const adStart = () => { adOn = true; ac?.suspend(); };
@@ -338,7 +338,7 @@ function lose() {
   state = 'lose'; gp(false); sel = null; SFX.lose();
   showOv(() => `<h2>${T('timeup')}</h2><p>${T('left', tilesLeft(b))}</p>
     <button class="btn" data-act="restart">${T('retry')}</button>
-    ${extraUsed ? '' : `<button class="btn alt" data-act="extra">${ICON.tv} ${T('watch30')}</button>`}
+    ${extraUsed ? '' : `<button class="btn rw" data-act="extra">${ICON.tv} ${T('watch30')}</button>`}
     <button class="btn ghost" data-act="stages">${T('stages')}</button>`);
 }
 
