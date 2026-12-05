@@ -147,6 +147,14 @@ function applyGravity(b) {
   return moves;
 }
 
+// Same board turned on its side (phone rotated mid-stage). Links are symmetric, so it plays the same.
+function transpose(b) {
+  const t = newBoard(b.C, b.R);
+  for (let r = 0; r < b.R + 2; r++) for (let c = 0; c < b.C + 2; c++) { t.mask[c][r] = b.mask[r][c]; t.stk[c][r] = b.stk[r][c]; t.h[c][r] = b.h[r][c]; }
+  t.grav = b.grav && [b.grav[1], b.grav[0]]; t.time = b.time; t.order = null;
+  return t;
+}
+
 // ---------- 500 stages ----------
 const FEATURES = [ // first stage, key
   [6, 'shape'], [11, 'split'], [21, 'stone'], [36, 'stack'], [61, 'gravity'], [101, 'stack3'],
@@ -244,4 +252,4 @@ function buildStage(cfg, portrait) {
   return b;
 }
 
-if (typeof module !== 'undefined') module.exports = { rays, findPath, findMove, fill, reshuffle, applyGravity, stageCfg, buildStage, newBoard, tileCells, tilesLeft, topOf, K, KR, KC, STONE, SHAPES, SPLITS, THEMES, ICONS_PER_THEME };
+if (typeof module !== 'undefined') module.exports = { transpose, rays, findPath, findMove, fill, reshuffle, applyGravity, stageCfg, buildStage, newBoard, tileCells, tilesLeft, topOf, K, KR, KC, STONE, SHAPES, SPLITS, THEMES, ICONS_PER_THEME };

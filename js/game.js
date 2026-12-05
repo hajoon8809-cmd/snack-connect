@@ -75,6 +75,7 @@ const SFX = {
   win: () => [523, 659, 784, 1047, 1319].forEach((f, i) => pluck(f, .1, i * .09)),
   lose: () => [392, 349, 311, 262].forEach((f, i) => tone(f, .35, 'triangle', .07, i * .18)),
   star: i => pluck(880 * 2 ** (i * 4 / 12), .1),
+  tick: s => tone(s <= 5 ? 1046 : 880, .08, 'sine', s <= 5 ? .07 : .045),
 };
 
 // Gentle music-box loop, transposed per theme. Lookahead scheduler keeps timing tight.
@@ -154,7 +155,13 @@ function layout() {
   svg.style.top = oz + 'px'; svg.style.height = (b.R + 1) * th + 'px';
   layout.dz = dz / tw; layout.dzy = dz * 1.3 / th;
 }
-addEventListener('resize', () => { layout(); if (b) hud(); });
+const portrait = () => innerHeight > innerWidth * 1.05;
+addEventListener('resize', () => {
+  if (b && b.portrait !== portrait()) { // phone rotated mid-stage: turn the board instead of shrinking it
+    b = transpose(b); b.portrait = portrait(); render(false);
+  }
+  layout(); if (b) hud();
+});
 
 function hud() {
   $('#sn').textContent = innerWidth < 480 ? '#' + stage : T('stage', stage); // phones: label won't fit
@@ -168,6 +175,8 @@ function hudTime() {
   const f = time / timeMax, s = Math.ceil(time);
   $('#tbar').style.transform = `scaleX(${f})`; $('#tbar').classList.toggle('low', f < .2);
   $('#tt').textContent = (s / 60 | 0) + ':' + String(s % 60).padStart(2, '0');
+  $('#tt').classList.toggle('warn', s <= 10 && state === 'play');
+  if (s !== hudTime.s) { if (s <= 10 && s > 0 && state === 'play' && hudTime.s !== undefined) SFX.tick(s); hudTime.s = s; }
 }
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); }
 
@@ -300,7 +309,7 @@ async function useItem(kind) {
 // ---------- stage flow ----------
 function startStage(n) {
   stage = n; cfg = stageCfg(n);
-  b = buildStage(cfg, innerHeight > innerWidth * 1.05);
+  b = buildStage(cfg, portrait()); b.portrait = portrait(); hudTime.s = undefined;
   setTheme(cfg.theme);
   timeMax = time = b.time; hints = 3; shuffles = 2; combo = 0; score = 0; extraUsed = false;
   document.body.classList.add('ingame');
@@ -452,7 +461,10 @@ document.addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { pause(); ac?.suspend(); } else if (!adOn) ac?.resume();
 });
-addEventListener('keydown', e => { if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') pause(); });
+addEventListener('keydown', e => { // PC shortcuts: Esc/P pause, H hint, S shuffle
+  const k = e.key.toLowerCase();
+  if (k === 'escape' || k === 'p') pause(); else if (k === 'h') useItem('hint'); else if (k === 's') useItem('shuffle');
+});
 
 // ---------- loop ----------
 let last = performance.now();
