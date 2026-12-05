@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Snack Connect</title>
+<script src="https://game-cdn.poki.com/scripts/v2/poki-sdk.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-theme="0">
+<div id="bg"></div>
+<header id="hud">
+  <div class="hud-info">
+    <div class="hud-row"><span id="sn"></span><span id="grav" hidden></span><span id="score">0</span><span id="tt"></span></div>
+    <div class="bar"><i id="tbar"></i></div>
+  </div>
+  <button class="ib" data-act="hint" aria-label="Hint"></button>
+  <button class="ib" data-act="shuffle" aria-label="Shuffle"></button>
+  <button class="ib" data-act="pause" aria-label="Pause"></button>
+</header>
+<main id="wrap"><div id="board"></div></main>
+<div id="ov" class="hide"><div class="panel" id="panel"></div></div>
+<div id="toast"></div>
+<div id="fx"></div>
+<div id="loading"><div class="logo"><span>Snack</span><span>Connect</span></div><div class="lb"><i id="loadbar"></i></div></div>
+<script src="js/i18n.js"></script>
+<script src="js/board.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
